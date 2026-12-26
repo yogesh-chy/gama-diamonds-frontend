@@ -22,11 +22,33 @@ import { isStaffUser } from "@/lib/api/auth";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
+function getSafeNextPath(candidate: string | null): string {
+  if (
+    !candidate ||
+    !candidate.startsWith("/") ||
+    candidate.startsWith("//") ||
+    candidate.includes("\\") ||
+    /[\u0000-\u001f]/.test(candidate)
+  ) {
+    return "/account";
+  }
+
+  try {
+    const destination = new URL(candidate, "https://gama-diamonds.invalid");
+    if (destination.origin !== "https://gama-diamonds.invalid") {
+      return "/account";
+    }
+    return `${destination.pathname}${destination.search}${destination.hash}`;
+  } catch {
+    return "/account";
+  }
+}
+
 function LoginPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextPath = searchParams.get("next") || "/account";
-  const isAdminDestination = nextPath.startsWith("/admin");
+  const nextPath = getSafeNextPath(searchParams.get("next"));
+  const isAdminDestination = nextPath === "/admin" || nextPath.startsWith("/admin/");
   const {
     user,
     requestOtp,

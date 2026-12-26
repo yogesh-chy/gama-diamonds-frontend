@@ -1025,6 +1025,43 @@ export default function ProductDetailContent({ productId }: ProductDetailProps) 
               </div>
             </div>
 
+            {(() => {
+              const breakdown = (selectedVariant as any)?.price_breakdown || (selectedVariant as any)?.priceBreakdown;
+              if (!breakdown || !breakdown.is_dynamic) return null;
+              return (
+                <div
+                  style={{
+                    marginTop: "-8px",
+                    marginBottom: "14px",
+                    padding: "10px 12px",
+                    backgroundColor: "rgba(198, 164, 95, 0.06)",
+                    border: "1px solid rgba(198, 164, 95, 0.22)",
+                    borderRadius: "4px",
+                    fontSize: "11px",
+                    color: "#cccccc",
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "8px",
+                  }}
+                >
+                  <span style={{ color: "#c6a45f", fontWeight: 600, letterSpacing: "0.5px", textTransform: "uppercase", fontSize: "10px" }}>
+                    ✦ Live Gold Pricing
+                  </span>
+                  <span style={{ color: "#b5b5b5" }}>
+                    Metal ({breakdown.metal_weight_grams}g × {formatPrice(breakdown.rate_per_gram)}/g): <strong style={{ color: "#fff" }}>{formatPrice(breakdown.metal_cost)}</strong>
+                    {breakdown.stone_price > 0 && (
+                      <> • Diamond/Stone: <strong style={{ color: "#fff" }}>{formatPrice(breakdown.stone_price)}</strong></>
+                    )}
+                    {breakdown.making_charge > 0 && (
+                      <> • Making: <strong style={{ color: "#fff" }}>{formatPrice(breakdown.making_charge)}</strong></>
+                    )}
+                  </span>
+                </div>
+              );
+            })()}
+
             {/* Variants / Metal Selection */}
             {variants.length > 0 ? (
               <div>

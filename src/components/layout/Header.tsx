@@ -15,7 +15,8 @@ import { useCurrency } from "@/context/CurrencyContext";
 import { useAuth } from "@/context/AuthContext";
 import { isStaffUser } from "@/lib/api/auth";
 import { POPULAR_CURRENCIES } from "@/lib/currencyConfig";
-import { adminApi, type AdminProduct } from "@/lib/api/admin";
+import { adminApi, type AdminProduct, type MetalRatesData } from "@/lib/api/admin";
+import { API_BASE_URL } from "@/lib/api/client";
 import type { MegaMenuData, MegaMenuSection, MegaMenuImage, NavItem } from "@/types";
 
 interface SearchSuggestionProduct {
@@ -249,6 +250,39 @@ export default function Header() {
   };
 
   const closeTimer = useRef<NodeJS.Timeout | null>(null);
+  const [metalRates, setMetalRates] = useState<MetalRatesData | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    try {
+      const cached = sessionStorage.getItem("gama_metal_rates_v1");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed?.ts && Date.now() - parsed.ts < 10 * 60 * 1000 && parsed?.data) {
+          setMetalRates(parsed.data);
+          return;
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+    fetch(`${API_BASE_URL}/products/metal-rates/`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.gold_per_gram) {
+          setMetalRates(data);
+          try {
+            sessionStorage.setItem("gama_metal_rates_v1", JSON.stringify({ ts: Date.now(), data }));
+          } catch {
+            /* ignore */
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
@@ -285,7 +319,15 @@ export default function Header() {
     closeTimer.current = setTimeout(() => setActiveMenu(null), 150);
   };
 
+  const liveGold24 = metalRates?.gold_per_gram?.["24K"];
+  const liveGold18 = metalRates?.gold_per_gram?.["18K"];
+  const liveGoldTicker =
+    liveGold24 && liveGold18
+      ? `✦  Live Gold Rate: 24K ${formatPrice(liveGold24)}/g  •  18K ${formatPrice(liveGold18)}/g`
+      : null;
+
   const annItems = [
+    ...(liveGoldTicker ? [liveGoldTicker] : []),
     `✦  Free Insured Delivery on Orders Over ${freeDeliveryThreshold}`,
     "✦  Lifetime Warranty on All Pieces",
     "✦  GIA & IGI Certified Diamonds",

@@ -255,14 +255,7 @@ export default function Footer() {
                   <a href="mailto:info@gamajewels.com" style={{ fontSize: "12px", color: "#c6a45f", textDecoration: "none" }}>
                     info@gamajewels.com
                   </a>
-                </div>
-                <div className="footer-contact-item" style={{ alignItems: "flex-start", marginTop: "4px" }}>
-                  <FileText size={15} className="footer-contact-icon" style={{ marginTop: "2px" }} />
-                  <span style={{ fontSize: "11px", color: "#999999", lineHeight: "1.5" }}>
-                    GSTIN/UIN: <strong style={{ color: "#ffffff" }}>27ASQPD0518A1Z8</strong> <br />
-                    PAN/IT NO : <strong style={{ color: "#ffffff" }}>ASQPD0518A</strong>
-                  </span>
-                </div>
+                </div>d
               </div>
 
               {/* Social Media Links */}

@@ -24,6 +24,9 @@ import {
   Truck,
   Globe,
   Settings,
+  Download,
+  UploadCloud,
+  FileSpreadsheet,
 } from "lucide-react";
 import { toast } from "sonner";
 import LuxurySelect from "@/components/ui/LuxurySelect";
@@ -31,6 +34,7 @@ import GamaVideoPlayer from "@/components/ui/GamaVideoPlayer";
 import { getVideoPosterUrl } from "@/lib/cloudinaryVideo";
 import { adminApi, AdminProduct, AdminCategory, AdminSubcategory, AdminTaxonomyItem } from "@/lib/api/admin";
 import { resolveMediaUrl } from "@/lib/api/client";
+import BulkImportModal from "@/components/admin/BulkImportModal";
 
 const METAL_VARIANT_OPTIONS = [
   { code: "SL925", label: "Silver", metal_type: "silver", metal_karat: "925Ag", defaultWeight: "1.70" },
@@ -176,6 +180,8 @@ export default function AdminProductsPage() {
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [editingProduct, setEditingProduct] = useState<AdminProduct | null>(null);
   const [activeTab, setActiveTab] = useState<ModalTab>("basic");
   const [saving, setSaving] = useState(false);
@@ -1019,6 +1025,31 @@ export default function AdminProductsPage() {
     }
   };
 
+  const handleExportCatalog = async () => {
+    try {
+      setIsExporting(true);
+      toast.info("Preparing Excel export...");
+      const data = await adminApi.exportProductsExcel();
+      const blob = new Blob([data], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      const today = new Date().toISOString().split("T")[0];
+      link.download = `gama_diamonds_catalog_${today}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success("Catalog exported successfully!");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to export catalog");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const handleDelete = async (id: number) => {
     if (!confirm("Are you sure you want to delete this product?")) return;
     try {
@@ -1151,6 +1182,10 @@ export default function AdminProductsPage() {
           metal_type: v.metal_type || (v as any).metalType || targetMetalType,
           metal_karat: v.metal_karat || (v as any).metalKarat || targetMetalKarat,
           metal_weight_grams: parseNumOrNull(v.metal_weight_grams ?? (v as any).metalWeightGrams),
+          use_dynamic_pricing: Boolean(v.use_dynamic_pricing ?? (v as any).useDynamicPricing ?? false),
+          stone_price: parseNumOrNull(v.stone_price ?? (v as any).stonePrice) ?? 0,
+          making_charge: parseNumOrNull(v.making_charge ?? (v as any).makingCharge) ?? 0,
+          margin_percent: parseNumOrNull(v.margin_percent ?? (v as any).marginPercent) ?? 0,
           size: v.size || "",
           length: v.length || "",
           bangle_size: v.bangle_size || (v as any).bangleSize || "",
@@ -1510,37 +1545,86 @@ export default function AdminProductsPage() {
       {/* Page Header */}
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "12px", paddingBottom: "14px", borderBottom: "1px solid rgba(255, 255, 255, 0.1)" }}>
         <div>
-          <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: "22px", fontWeight: 600, color: "#ffffff", display: "flex", alignItems: "center", gap: "8px", margin: 0 }}>
-            <Sparkles style={{ width: 20, height: 20, color: "#c6a45f" }} />
+          <h1 style={{ fontFamily: "'Playfair Display', serif", fontSize: "22px", fontWeight: 600, color: "#ffffff", margin: 0 }}>
             Jewellery Catalog
           </h1>
-          <p style={{ fontSize: "11px", color: "#a0a0a0", margin: "2px 0 0" }}>
-            Manage product inventory, specifications, and variant matrices.
-          </p>
         </div>
 
-        <button
-          onClick={openAddModal}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: "6px",
-            padding: "10px 20px",
-            backgroundColor: "#c6a45f",
-            color: "#000000",
-            border: "none",
-            fontSize: "11px",
-            fontWeight: 700,
-            letterSpacing: "1px",
-            textTransform: "uppercase",
-            cursor: "pointer",
-            transition: "all 0.2s ease",
-          }}
-        >
-          <Plus style={{ width: 15, height: 15 }} />
-          <span>Add New Product</span>
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <button
+            onClick={handleExportCatalog}
+            disabled={isExporting}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "6px",
+              padding: "10px 16px",
+              backgroundColor: "rgba(255, 255, 255, 0.05)",
+              color: "#e0e0e0",
+              border: "1px solid rgba(255, 255, 255, 0.15)",
+              fontSize: "11px",
+              fontWeight: 600,
+              letterSpacing: "0.5px",
+              cursor: "pointer",
+              transition: "all 0.2s ease",
+            }}
+            title="Download full catalog to Excel"
+          >
+            {isExporting ? (
+              <RefreshCw style={{ width: 14, height: 14, animation: "spin 1s linear infinite" }} />
+            ) : (
+              <Download style={{ width: 14, height: 14, color: "#c6a45f" }} />
+            )}
+            <span>Export to Excel</span>
+          </button>
+
+          <button
+            onClick={() => setIsBulkModalOpen(true)}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "6px",
+              padding: "10px 16px",
+              backgroundColor: "rgba(198, 164, 95, 0.12)",
+              color: "#c6a45f",
+              border: "1px solid rgba(198, 164, 95, 0.35)",
+              fontSize: "11px",
+              fontWeight: 600,
+              letterSpacing: "0.5px",
+              cursor: "pointer",
+              transition: "all 0.2s ease",
+            }}
+            title="Upload products in bulk via Excel or CSV"
+          >
+            <UploadCloud style={{ width: 14, height: 14 }} />
+            <span>Bulk Import</span>
+          </button>
+
+          <button
+            onClick={openAddModal}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "6px",
+              padding: "10px 20px",
+              backgroundColor: "#c6a45f",
+              color: "#000000",
+              border: "none",
+              fontSize: "11px",
+              fontWeight: 700,
+              letterSpacing: "1px",
+              textTransform: "uppercase",
+              cursor: "pointer",
+              transition: "all 0.2s ease",
+            }}
+          >
+            <Plus style={{ width: 15, height: 15 }} />
+            <span>Add New Product</span>
+          </button>
+        </div>
       </div>
 
       {/* Filter & Search Toolbar */}
@@ -3170,6 +3254,9 @@ export default function AdminProductsPage() {
                               <th style={{ padding: "8px" }}>Karat</th>
                               {!isEarringCategory && <th style={{ padding: "8px" }}>Size / Length / Bangle Size</th>}
                               <th style={{ padding: "8px" }}>Weight (g)</th>
+                              <th style={{ padding: "8px", textAlign: "center" }} title="Auto-calculate price from live gold/metal rate">Live Rate</th>
+                              <th style={{ padding: "8px" }}>Stone ($)</th>
+                              <th style={{ padding: "8px" }}>Making ($)</th>
                               <th style={{ padding: "8px" }}>Price ($ USD)</th>
                               <th style={{ padding: "8px" }}>Stock</th>
                               <th style={{ padding: "8px", textAlign: "center" }}>Metal Image</th>
@@ -3255,13 +3342,51 @@ export default function AdminProductsPage() {
                                       style={{ ...inputStyle, width: 75, padding: "4px 6px", textAlign: "center", fontSize: "10px" }}
                                     />
                                   </td>
+                                  <td style={{ padding: "8px", textAlign: "center" }}>
+                                    <input
+                                      type="checkbox"
+                                      checked={Boolean(variant.use_dynamic_pricing)}
+                                      onChange={(e) => updateVariant(idx, { use_dynamic_pricing: e.target.checked })}
+                                      style={{ width: 14, height: 14, accentColor: "#c6a45f", cursor: "pointer" }}
+                                      title="Enable live dynamic gold/metal pricing"
+                                    />
+                                  </td>
                                   <td style={{ padding: "8px" }}>
                                     <input
                                       type="number"
                                       step="0.01"
+                                      disabled={!variant.use_dynamic_pricing}
+                                      value={variant.stone_price ?? 0}
+                                      onChange={(e) => updateVariant(idx, { stone_price: parseFloat(e.target.value) || 0 })}
+                                      style={{ ...inputStyle, width: 70, padding: "4px 6px", fontSize: "10px", opacity: variant.use_dynamic_pricing ? 1 : 0.4 }}
+                                    />
+                                  </td>
+                                  <td style={{ padding: "8px" }}>
+                                    <input
+                                      type="number"
+                                      step="0.01"
+                                      disabled={!variant.use_dynamic_pricing}
+                                      value={variant.making_charge ?? 0}
+                                      onChange={(e) => updateVariant(idx, { making_charge: parseFloat(e.target.value) || 0 })}
+                                      style={{ ...inputStyle, width: 70, padding: "4px 6px", fontSize: "10px", opacity: variant.use_dynamic_pricing ? 1 : 0.4 }}
+                                    />
+                                  </td>
+                                  <td style={{ padding: "8px" }}>
+                                    <input
+                                      type="number"
+                                      step="0.01"
+                                      readOnly={Boolean(variant.use_dynamic_pricing)}
                                       value={variant.price ?? 0}
                                       onChange={(e) => updateVariant(idx, { price: parseFloat(e.target.value) || 0 })}
-                                      style={{ ...inputStyle, width: 85, padding: "4px 6px", color: "#c6a45f", fontWeight: 600, fontSize: "10px" }}
+                                      style={{
+                                        ...inputStyle,
+                                        width: 85,
+                                        padding: "4px 6px",
+                                        color: variant.use_dynamic_pricing ? "#10b981" : "#c6a45f",
+                                        fontWeight: 600,
+                                        fontSize: "10px",
+                                      }}
+                                      title={variant.use_dynamic_pricing ? "Auto-calculated from live metal rate on save" : "Manual fixed price"}
                                     />
                                   </td>
                                   <td style={{ padding: "8px" }}>
@@ -3708,6 +3833,15 @@ export default function AdminProductsPage() {
           </div>
         </div>
       )}
+
+      {/* Bulk Product Import Modal */}
+      <BulkImportModal
+        isOpen={isBulkModalOpen}
+        onClose={() => setIsBulkModalOpen(false)}
+        onSuccess={() => {
+          loadData();
+        }}
+      />
     </div>
   );
 }

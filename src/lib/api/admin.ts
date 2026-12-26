@@ -184,6 +184,20 @@ export interface AdminProduct {
     metal_type?: string;
     metal_karat?: string;
     metal_weight_grams?: string | number | null;
+    use_dynamic_pricing?: boolean;
+    making_charge?: string | number;
+    stone_price?: string | number;
+    margin_percent?: string | number;
+    price_breakdown?: {
+      is_dynamic: boolean;
+      metal_weight_grams: number;
+      rate_per_gram: number;
+      metal_cost: number;
+      stone_price: number;
+      making_charge: number;
+      margin_percent: number;
+      total: number;
+    } | null;
     size?: string;
     length?: string;
     bangle_size?: string;
@@ -291,6 +305,21 @@ export interface AdminCart {
   updated_at: string;
 }
 
+export interface MetalRatesData {
+  success?: boolean;
+  currency: string;
+  gold_per_gram: Record<string, number>;
+  platinum_950_per_gram: number;
+  silver_925_per_gram: number;
+  gold_markup_percent: number;
+  auto_sync_enabled: boolean;
+  sync_interval_minutes: number;
+  last_synced_at: string | null;
+  last_sync_source: string;
+  dynamic_variants_count?: number;
+  recalculated_variants?: number;
+}
+
 export interface AdminUser {
   id: number;
   email: string;
@@ -340,6 +369,38 @@ export const adminApi = {
       "/products/upload/",
       formData
     );
+  },
+
+  // --- Bulk Operations ---
+  bulkImportProducts: async (file: File, mediaZip?: File | null) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    if (mediaZip) {
+      formData.append("media_zip", mediaZip);
+    }
+    return apiClient.post<{
+      success: boolean;
+      created: number;
+      updated: number;
+      variants_created: number;
+      images_uploaded: number;
+      errors: string[];
+      warnings: string[];
+    }>("/products/bulk-import/", formData);
+  },
+
+  exportProductsExcel: async () => {
+    const response = await apiClient.get("/products/bulk-export/", {
+      responseType: "blob",
+    });
+    return response.data;
+  },
+
+  downloadTemplate: async (format: "xlsx" | "csv" = "xlsx") => {
+    const response = await apiClient.get(`/products/download-template/?format=${format}`, {
+      responseType: "blob",
+    });
+    return response.data;
   },
 
   // --- Categories & Subcategories ---
@@ -417,4 +478,21 @@ export const adminApi = {
 
   updateUser: (id: number, payload: Partial<{ is_staff: boolean; phone_number: string }>) =>
     apiClient.patch<AdminUser>(`/auth/admin/users/${id}/`, payload),
+
+  // --- Metal Rates & Dynamic Gold Pricing ---
+  getMetalRates: (refresh = false) =>
+    apiClient.get<MetalRatesData>(`/products/metal-rates/${refresh ? "?refresh=1" : ""}`),
+
+  updateMetalRates: (payload: Partial<{
+    gold_24k_per_gram: number | string;
+    platinum_950_per_gram: number | string;
+    silver_925_per_gram: number | string;
+    gold_markup_percent: number | string;
+    auto_sync_enabled: boolean;
+    sync_interval_minutes: number;
+    currency: string;
+  }>) => apiClient.patch<MetalRatesData>("/products/metal-rates/", payload),
+
+  syncMetalRates: () =>
+    apiClient.post<MetalRatesData>("/products/metal-rates/sync/", {}),
 };

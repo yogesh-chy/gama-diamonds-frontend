@@ -13,6 +13,7 @@ const titleMap: Record<string, string> = {
   "/admin/orders": "Orders",
   "/admin/carts": "Active Carts",
   "/admin/products": "Products",
+  "/admin/metal-rates": "Live Metal Rates",
   "/admin/categories": "Categories",
   "/admin/taxonomies": "Taxonomies",
   "/admin/users": "Users",
